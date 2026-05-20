@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+
+{% block header_title %}إدارة المنتجات والمخزن{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <!-- Action buttons and search -->
+    <div class="glass-card mb-4">
+        <div class="row align-items-center g-3">
+            <div class="col-md-4">
+                <input type="text" class="form-control" id="product-search" placeholder="بحث باسم المنتج أو الباركود...">
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" id="category-filter">
+                    <option value="">كل الأقسام</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 text-md-start text-center d-flex gap-2 justify-content-md-end flex-wrap">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">إضافة منتج جديد</button>
+                <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#importExcelModal">استيراد Excel</button>
+                <a href="{{ url_for('products.export_products') }}" class="btn btn-outline-secondary text-white">تصدير Excel</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="glass-card">
+        <div class="table-responsive-custom">
+            <table class="custom-table text-center" id="products-table">
+                <thead>
+                    <tr>
+                        <th>اسم المنتج</th>
+                        <th>الباركود</th>
+                        <th>القسم</th>
+                        <th>نوع المنتج</th>
+                        <th>سعر الشراء</th>
+                        <th>سعر البيع</th>
+                        <th>المخزون الحالي</th>
+                        <th>الحد الأدنى</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for prod in products %}
+                    <tr class="product-row" data-name="{{ prod.name | lower }}" data-barcode="{{ prod.barcode }}" data-category="{{ prod.category }}">
+                        <td class="fw-bold text-white">{{ prod.name }}</td>
+                        <td>
+                            <code>{{ prod.barcode }}</code>
+                        </td>
+                        <td><span class="badge bg-secondary">{{ prod.category }}</span></td>
+                        <td>{{ 'وزني' if prod.unit == 'weight' else 'بالقطعة' }}</td>
+                        <td class="text-warning">{{ prod.purchase_price }} {{ settings.currency }}</td>
+                        <td class="text-success fw-bold">{{ prod.selling_price }} {{ settings.currency }}</td>
+                        <td class="{% if prod.stock <= prod.min_stock %}text-danger fw-bold{% else %}text-white{% endif %}">
+                            {{ prod.stock }}
+                        </td>
+                        <td>{{ prod.min_stock }}</td>
+                        <td>
+                            <div class="d-flex justify-content-center gap-1">
+                                <button class="btn btn-sm btn-outline-primary" 
+                                    onclick="openEditModal({{ prod | tojson }})">تعديل</button>
+                                <button class="btn btn-sm btn-outline-info" 
+                                    onclick="viewHistory('{{ prod.id }}')">حركة المخزن</button>
+                                <form action="{{ url_for('products.delete_product', product_id=prod.id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من رغبتك في حذف هذا المنتج؟')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">لا توجد منتجات مسجلة حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('products.add_product') }}" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">إضافة منتج جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">اسم المنتج</label>
+                        <input type="text" class="form-control" name="name" required placeholder="أدخل اسم المنتج">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">الباركود (اتركه فارغاً للتوليد تلقائياً)</label>
+                        <input type="text" class="form-control" name="barcode" placeholder="الباركود">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">القسم</label>
+                            <input type="text" class="form-control" name="category" placeholder="مثال: مشروبات، معلبات">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">نوع المنتج</label>
+                            <select class="form-select" name="unit">
+                                <option value="piece">بالقطعة (عداد صحيح)</option>
+                                <option value="weight">وزني (كيلو وجرام)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">سعر الشراء</label>
+                            <input type="number" step="0.01" class="form-control" name="purchase_price" required placeholder="0.00">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">سعر البيع</label>
+                            <input type="number" step="0.01" class="form-control" name="selling_price" required placeholder="0.00">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">المخزون الافتتاحي</label>
+                            <input type="number" step="0.001" class="form-control" name="stock" required value="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">حد التنبيه (الأدنى)</label>
+                            <input type="number" step="0.1" class="form-control" name="min_stock" required value="5">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ المنتج</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal fade" id="editProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="edit-product-form" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">تعديل بيانات المنتج</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">اسم المنتج</label>
+                        <input type="text" class="form-control" id="edit-name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">الباركود</label>
+                        <input type="text" class="form-control" id="edit-barcode" name="barcode">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">القسم</label>
+                            <input type="text" class="form-control" id="edit-category" name="category">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">نوع المنتج</label>
+                            <select class="form-select" id="edit-unit" name="unit">
+                                <option value="piece">بالقطعة</option>
+                                <option value="weight">وزني</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">سعر الشراء</label>
+                            <input type="number" step="0.01" class="form-control" id="edit-purchase_price" name="purchase_price" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">سعر البيع</label>
+                            <input type="number" step="0.01" class="form-control" id="edit-selling_price" name="selling_price" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">تعديل المخزون (إضافة/خصم)</label>
+                            <input type="number" step="0.001" class="form-control" name="stock_adjust" placeholder="مثال: +10 أو -5">
+                            <span class="text-secondary small">اتركه فارغاً إن لم ترغب في التعديل</span>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">حد التنبيه</label>
+                            <input type="number" step="0.1" class="form-control" id="edit-min_stock" name="min_stock" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">تحديث</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Import Excel Modal -->
+<div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('products.import_products') }}" method="POST" enctype="multipart/form-data">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">استيراد منتجات من ملف Excel</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-secondary small mb-3">يجب أن يحتوي ملف الإكسل على العناوين التالية بدقة:<br>
+                        <code>name</code>, <code>barcode</code>, <code>category</code>, <code>unit</code>, <code>purchase_price</code>, <code>selling_price</code>, <code>stock</code>, <code>min_stock</code>
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label">اختر ملف Excel (.xlsx)</label>
+                        <input type="file" class="form-control" name="file" accept=".xlsx" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success">بدء الاستيراد</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Product History Modal -->
+<div class="modal fade" id="productHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="history-modal-title">سجل حركة المنتج</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive-custom" style="max-height: 400px;">
+                    <table class="custom-table text-center table-sm">
+                        <thead>
+                            <tr>
+                                <th>نوع الحركة</th>
+                                <th>الكمية المُعدلة</th>
+                                <th>المخزون السابق</th>
+                                <th>المخزون الجديد</th>
+                                <th>الملاحظات</th>
+                                <th>المستخدم</th>
+                                <th>التاريخ والوقت</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const search = document.getElementById('product-search');
+        const filter = document.getElementById('category-filter');
+        
+        const filterTable = () => {
+            const query = search.value.toLowerCase().trim();
+            const category = filter.value;
+            
+            document.querySelectorAll('.product-row').forEach(row => {
+                const name = row.getAttribute('data-name');
+                const barcode = row.getAttribute('data-barcode');
+                const cat = row.getAttribute('data-category');
+                
+                const matchesSearch = !query || name.includes(query) || barcode.includes(query);
+                const matchesCat = !category || cat === category;
+                
+                if (matchesSearch && matchesCat) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        };
+        
+        search.addEventListener('input', filterTable);
+        filter.addEventListener('change', filterTable);
+    });
+
+    function openEditModal(prod) {
+        document.getElementById('edit-product-form').action = `/products/edit/${prod.id}`;
+        document.getElementById('edit-name').value = prod.name;
+        document.getElementById('edit-barcode').value = prod.barcode;
+        document.getElementById('edit-category').value = prod.category;
+        document.getElementById('edit-unit').value = prod.unit;
+        document.getElementById('edit-purchase_price').value = prod.purchase_price;
+        document.getElementById('edit-selling_price').value = prod.selling_price;
+        document.getElementById('edit-min_stock').value = prod.min_stock;
+        
+        const modal = new bootstrap.Modal(document.getElementById('editProductModal'));
+        modal.show();
+    }
+
+    function viewHistory(productId) {
+        fetch(`/products/history/${productId}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('history-modal-title').innerText = `سجل حركة المنتج: [${data.product_name}]`;
+                const tbody = document.getElementById('history-table-body');
+                tbody.innerHTML = '';
+                
+                if (data.logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">لا توجد سجلات حركة لهذا المنتج بعد.</td></tr>';
+                } else {
+                    data.logs.forEach(log => {
+                        let typeText = '';
+                        if (log.type === 'init') typeText = '<span class="badge bg-secondary">أول المدة</span>';
+                        else if (log.type === 'purchase') typeText = '<span class="badge bg-success">فاتورة شراء</span>';
+                        else if (log.type === 'sale') typeText = '<span class="badge bg-primary">فاتورة بيع</span>';
+                        else if (log.type === 'manual') typeText = '<span class="badge bg-warning">تعديل يدوي</span>';
+                        else typeText = `<span class="badge bg-info">${log.type}</span>`;
+                        
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${typeText}</td>
+                                <td class="fw-bold">${log.qty > 0 ? '+' : ''}${log.qty}</td>
+                                <td>${log.old_stock}</td>
+                                <td class="text-white">${log.new_stock}</td>
+                                <td class="small">${log.notes}</td>
+                                <td>${log.username}</td>
+                                <td class="small">${log.created_at}</td>
+                            </tr>
+                        `;
+                    });
+                }
+                
+                const modal = new bootstrap.Modal(document.getElementById('productHistoryModal'));
+                modal.show();
+            });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - {{ settings.store_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        const savedTheme = localStorage.getItem('pos-theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: radial-gradient(circle, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            transition: var(--transition);
+        }
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            padding: 40px 30px;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+        .login-title {
+            font-weight: 700;
+            color: var(--accent);
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        {% if settings.logo_path %}
+        <div class="mb-3 text-center">
+            <img src="{{ settings.logo_path }}" alt="Logo" class="img-fluid rounded-3" style="max-height: 70px; object-fit: contain;">
+        </div>
+        {% endif %}
+        <h4 class="login-title">{{ settings.store_name }}</h4>
+        <h6 class="text-center mb-4" style="color: var(--text-primary); opacity: 0.95;">تسجيل الدخول للنظام المحلي</h6>
+        
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} py-2 px-3 small" role="alert">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('users.login') }}" method="POST">
+            <div class="mb-3">
+                <label for="username" class="form-label text-secondary small">اسم المستخدم</label>
+                <input type="text" class="form-control form-control-lg" id="username" name="username" required placeholder="أدخل اسم المستخدم">
+            </div>
+            
+            <div class="mb-4">
+                <label for="password" class="form-label text-secondary small">كلمة المرور</label>
+                <input type="password" class="form-control form-control-lg" id="password" name="password" required placeholder="أدخل كلمة المرور">
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-lg w-100 py-2 fs-6">دخول</button>
+        </form>
+        
+        <div class="mt-4 text-center">
+            <p class="text-muted small mb-0">نظام المبيعات ونقاط البيع المحمي دون إنترنت</p>
+            <p class="text-secondary small mt-2 mb-0">الحساب الافتراضي: <strong>admin / admin</strong></p>
+        </div>
+    </div>
+
+</body>
+</html>

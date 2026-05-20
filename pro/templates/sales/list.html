@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block header_title %}سجل فواتير المبيعات{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="glass-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <h5 class="mb-0 text-white fw-bold">سجلات فواتير المبيعات ونقطة POS</h5>
+        {% if 'sales' in current_user.permissions.split(',') or current_user.role == 'admin' %}
+        <a href="{{ url_for('sales.pos_interface') }}" class="btn btn-primary">فتح شاشة نقطة البيع (POS)</a>
+        {% endif %}
+    </div>
+
+    <!-- Sales Table -->
+    <div class="glass-card">
+        <div class="table-responsive-custom">
+            <table class="custom-table text-center">
+                <thead>
+                    <tr>
+                        <th>رقم الفاتورة</th>
+                        <th>العميل</th>
+                        <th>المجموع الفرعي</th>
+                        <th>الخصم</th>
+                        <th>المجموع الصافي</th>
+                        <th>المدفوع للدرج</th>
+                        <th>المتبقي بالآجل</th>
+                        <th>طريقة الدفع</th>
+                        <th>الكاشير</th>
+                        <th>التاريخ والوقت</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sales %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ s.invoice_number }}</td>
+                        <td>{{ s.customer_name }}</td>
+                        <td>{{ s.total_amount }} {{ settings.currency }}</td>
+                        <td class="text-warning">{{ s.discount }} {{ settings.currency }}</td>
+                        <td class="text-success fw-bold">{{ s.payable_amount }} {{ settings.currency }}</td>
+                        <td class="text-success">{{ s.paid_amount }} {{ settings.currency }}</td>
+                        <td class="{% if s.due_amount > 0 %}text-danger fw-bold{% else %}text-secondary{% endif %}">
+                            {{ s.due_amount }} {{ settings.currency }}
+                        </td>
+                        <td>
+                            {% if s.payment_method == 'cash' %}
+                            <span class="badge bg-success">نقدي</span>
+                            {% elif s.payment_method == 'card' %}
+                            <span class="badge bg-primary">مدى</span>
+                            {% elif s.payment_method == 'credit' %}
+                            <span class="badge bg-danger">آجل</span>
+                            {% else %}
+                            <span class="badge bg-info">تحويل</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ s.username }}</td>
+                        <td class="small">{{ s.created_at }}</td>
+                        <td>
+                            <a href="{{ url_for('sales.view_invoice', sale_id=s.id) }}" class="btn btn-sm btn-outline-info">عرض الفاتورة</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="11" class="text-center text-muted">لا توجد فواتير مبيعات مسجلة حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

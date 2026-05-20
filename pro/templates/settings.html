@@ -1,0 +1,394 @@
+{% extends 'base.html' %}
+
+{% block header_title %}إعدادات المتجر والنظام{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="glass-card mb-4">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-primary text-white p-3 rounded-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-gear-fill" viewBox="0 0 16 16">
+                  <path d="M9.405 1.02c-.252-.847-1.455-.847-1.707 0l-.157.525a1.533 1.533 0 0 1-2.047 1.018l-.504-.262c-.779-.405-1.724.23-1.503 1.077l.113.43a1.533 1.533 0 0 1-1.078 1.9l-.448.118c-.83.219-1.036 1.342-.329 1.848l.375.27c.4.287.618.79.544 1.282l-.08.53a1.533 1.533 0 0 1-1.33 1.29l-.512.043c-.854.072-1.054 1.185-.306 1.637l.412.248c.414.249.658.724.61 1.203l-.053.527c-.087.87.818 1.488 1.597 1.084l.462-.24a1.533 1.533 0 0 1 2.047 1.019l.157.525c.252.847 1.455.847 1.707 0l.157-.525a1.533 1.533 0 0 1 2.047-1.018l.504.262c.779.405 1.724-.23 1.503-1.077l-.113-.43a1.533 1.533 0 0 1 1.078-1.9l.448-.118c.83-.219 1.036-1.342.329-1.848l-.375-.27a1.533 1.533 0 0 1-.544-1.282l.08-.53a1.533 1.533 0 0 1 1.33-1.29l.512-.043c.854-.072 1.054-1.185.306-1.637l-.412-.248a1.533 1.533 0 0 1-.61-1.203l.053-.527c.087-.87-.818-1.488-1.597-1.084l-.462.24a1.533 1.533 0 0 1-2.047-1.019l-.157-.525zM8 10.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+                </svg>
+            </div>
+            <div>
+                <h5 class="text-white mb-1 fw-bold">إعدادات الهوية والتخصيص</h5>
+                <p class="text-secondary small mb-0">قم بتعديل بيانات متجرك وشعارك ليتم تفعيله وتحديثه تلقائياً في كافة الفواتير والتقارير والواجهات.</p>
+            </div>
+        </div>
+    </div>
+
+    <form action="{{ url_for('settings.update_store_settings') }}" method="POST" enctype="multipart/form-data">
+        <div class="row g-4">
+            
+            <!-- Logo Section (40%) -->
+            <div class="col-md-4">
+                <div class="glass-card text-center d-flex flex-column align-items-center justify-content-between h-100">
+                    <div>
+                        <h6 class="text-white fw-bold mb-3">شعار المتجر (Logo)</h6>
+                        <p class="text-secondary small mb-4">يظهر الشعار في الفواتير المطبوعة، شاشة تسجيل الدخول، والشريط الجانبي.</p>
+                    </div>
+                    
+                    <!-- Drag & Drop Container -->
+                    <div class="drag-drop-area w-100 mb-4 p-4 border border-dashed rounded-3 position-relative" id="drop-zone" style="cursor: pointer; background-color: rgba(255,255,255,0.02); transition: all 0.3s ease;">
+                        <input type="file" name="logo" id="logo-input" class="d-none" accept=".png,.jpg,.jpeg,.svg">
+                        
+                        <!-- Logo Preview -->
+                        <div class="mb-3 d-flex justify-content-center align-items-center" style="height: 120px;">
+                            {% if settings.logo_path %}
+                            <img src="{{ settings.logo_path }}" alt="Logo" id="logo-preview" class="img-fluid rounded-3" style="max-height: 100px; object-fit: contain;">
+                            {% else %}
+                            <div id="logo-placeholder" class="bg-secondary bg-opacity-25 text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 100px; height: 100px;">
+                                <span class="fs-4 fw-bold">{{ settings.store_name[:2] }}</span>
+                            </div>
+                            <img src="" alt="Logo Preview" id="logo-preview" class="img-fluid rounded-3 d-none" style="max-height: 100px; object-fit: contain;">
+                            {% endif %}
+                        </div>
+                        
+                        <div class="text-secondary small" id="drop-text">
+                            <span class="text-primary fw-bold">اضغط هنا</span> أو اسحب الصورة هنا للرفع
+                        </div>
+                        <div class="text-muted small mt-2">الملفات المدعومة: PNG, JPG, JPEG, SVG</div>
+                    </div>
+                    
+                    <button type="button" class="btn btn-outline-danger btn-sm px-4" id="btn-remove-preview" style="display: none;">إلغاء التحديد</button>
+                </div>
+            </div>
+            
+            <!-- Settings Form (60%) -->
+            <div class="col-md-8">
+                <div class="glass-card">
+                    <h6 class="text-white fw-bold mb-4 border-bottom border-secondary pb-2">البيانات الأساسية للمتجر</h6>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-secondary small">اسم المحل / المتجر</label>
+                            <input type="text" class="form-control" name="store_name" value="{{ settings.store_name }}" required placeholder="مثال: بقالة الأمل">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label text-secondary small">رقم الهاتف</label>
+                            <input type="text" class="form-control" name="phone" value="{{ settings.phone }}" placeholder="مثال: 0500000000">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label text-secondary small">البريد الإلكتروني (اختياري)</label>
+                            <input type="email" class="form-control" name="email" value="{{ settings.email }}" placeholder="example@store.com">
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label text-secondary small">العنوان</label>
+                            <input type="text" class="form-control" name="address" value="{{ settings.address }}" placeholder="مثال: الرياض، حي السليمانية">
+                        </div>
+                    </div>
+                    
+                    <h6 class="text-white fw-bold mt-4 mb-3 border-bottom border-secondary pb-2">العملة والضرائب</h6>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label text-secondary small">رمز العملة</label>
+                            <input type="text" class="form-control" name="currency" value="{{ settings.currency }}" required placeholder="مثال: ر.س">
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label class="form-label text-secondary small">نوع الضريبة</label>
+                            <select class="form-select" name="tax_type">
+                                <option value="VAT" {% if settings.tax_type == 'VAT' %}selected{% endif %}>ضريبة القيمة المضافة (VAT)</option>
+                                <option value="Sales Tax" {% if settings.tax_type == 'Sales Tax' %}selected{% endif %}>ضريبة مبيعات عامة</option>
+                                <option value="None" {% if settings.tax_type == 'None' %}selected{% endif %}>لا توجد ضريبة</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label class="form-label text-secondary small">نسبة الضريبة (%)</label>
+                            <input type="number" step="0.01" class="form-control" name="tax_rate" value="{{ settings.tax_rate }}" placeholder="15">
+                        </div>
+                    </div>
+                    
+                    <h6 class="text-white fw-bold mt-4 mb-3 border-bottom border-secondary pb-2">تذييل وتواقيع الفاتورة</h6>
+                    
+                    <div class="mb-4">
+                        <label class="form-label text-secondary small">النص أسفل الفاتورة</label>
+                        <textarea class="form-control" name="footer_text" rows="3" placeholder="تظهر هذه الجملة أسفل إيصال المبيعات المطبوع">{{ settings.footer_text }}</textarea>
+                    </div>
+                    
+                    <div class="text-start">
+                        <button type="submit" class="btn btn-primary px-5 py-2 fw-bold">حفظ إعدادات المتجر</button>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </form>
+
+    {% if current_user.username == 'admin' %}
+    <!-- Reset System Section -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="glass-card border border-danger border-opacity-25" style="background: rgba(220, 53, 69, 0.02);">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div class="d-flex align-items-center gap-3 text-start">
+                        <div class="bg-danger text-white p-3 rounded-3 shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-exclamation-triangle-fill" viewBox="0 0 16 16">
+                              <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5m.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h5 class="text-danger mb-1 fw-bold">إعادة ضبط المصنع وتصفير النظام</h5>
+                            <p class="text-secondary small mb-0">تحذير: هذا الإجراء سيقوم بحذف كافة المنتجات، الفواتير، المصاريف، العملاء، والبيانات نهائياً ولا يمكن التراجع عنه.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-outline-danger px-4 py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#resetSystemModal">
+                            إعادة ضبط النظام
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset System Modal -->
+    <div class="modal fade" id="resetSystemModal" tabindex="-1" aria-labelledby="resetSystemModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content glass-card p-0 border border-secondary" style="background-color: var(--bg-secondary); backdrop-filter: blur(10px);">
+                <div class="modal-header border-bottom border-secondary p-4 d-flex justify-content-between align-items-center">
+                    <h5 class="modal-title text-white fw-bold d-flex align-items-center gap-2" id="resetSystemModalLabel">
+                        <span class="text-danger">⚠️</span> تأكيد إعادة ضبط النظام بالكامل
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-start">
+                    <div class="alert alert-danger border-0 d-flex gap-3 mb-4" style="background: rgba(220, 53, 69, 0.1); color: #f87171;">
+                        <div class="fs-4">⚠️</div>
+                        <div>
+                            <strong class="d-block mb-1">تنبيه هام جداً!</strong>
+                            أنت على وشك إجراء فورمات كامل وإعادة تعيين النظام إلى وضع المصنع. هذه العملية ستقوم بحذف وتغيير البيانات التالية نهائياً ولا يمكن التراجع عنها أو استعادتها بعد التنفيذ.
+                        </div>
+                    </div>
+                    
+                    <div class="row g-3 mb-4">
+                        <!-- What will be deleted -->
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3" style="background: rgba(220, 53, 69, 0.05); border: 1px solid rgba(220, 53, 69, 0.1);">
+                                <h6 class="text-danger fw-bold mb-3 d-flex align-items-center gap-2">
+                                    ❌ البيانات التي سيتم حذفها:
+                                </h6>
+                                <ul class="text-secondary small ps-3 mb-0" style="list-style-type: square; line-height: 1.8;">
+                                    <li>كافة المنتجات وتواريخ حركات المخزون.</li>
+                                    <li>جميع بيانات العملاء وتواريخ حساباتهم.</li>
+                                    <li>جميع بيانات الموردين وتواريخ حساباتهم.</li>
+                                    <li>كل فواتير المبيعات، المشتريات، والمرتجعات.</li>
+                                    <li>كافة سجلات الخزنة وحركات الورديات.</li>
+                                    <li>كافة تقارير المبيعات والمصروفات.</li>
+                                    <li>جميع المستخدمين المسجلين (ما عدا الأدمن الأساسي).</li>
+                                    <li>ملفات الإكسل المصدرة والصور والباركودات المؤقتة.</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <!-- What will be kept -->
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3" style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.1);">
+                                <h6 class="text-success fw-bold mb-3 d-flex align-items-center gap-2">
+                                    ✅ البيانات التي سيتم الحفاظ عليها:
+                                </h6>
+                                <ul class="text-secondary small ps-3 mb-0" style="list-style-type: square; line-height: 1.8;">
+                                    <li>اسم المتجر / المحل الحالي والشعار.</li>
+                                    <li>بيانات وهيكل العناوين والهواتف في الفاتورة.</li>
+                                    <li>إعدادات العملة والضرائب ونسبتها.</li>
+                                    <li>إعدادات الثيم (الوضعين الداكن والفاتح).</li>
+                                    <li>حساب الأدمن الأساسي الحالي للولوج للنظام.</li>
+                                    <li>ملفات الترخيص والترقيات المستقبلية.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 p-3 rounded-3 bg-secondary bg-opacity-10 border border-secondary text-center">
+                        <p class="text-secondary small mb-2">
+                            لتأكيد رغبتك بالمسح الكامل، يرجى كتابة الكلمة التالية باللغة الإنجليزية في المربع أدناه:
+                        </p>
+                        <h4 class="text-center text-white fw-bold mb-3 user-select-none" style="letter-spacing: 2px;">RESET</h4>
+                        
+                        <div class="w-75 mx-auto">
+                            <input type="text" id="confirmResetInput" class="form-control text-center fw-bold fs-5" placeholder="اكتب RESET هنا للتأكيد" style="letter-spacing: 2px;">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top border-secondary p-4 d-flex justify-content-between align-items-center">
+                    <button type="button" class="btn btn-secondary px-4 fw-bold" data-bs-dismiss="modal">إلغاء وتراجع</button>
+                    <button type="button" id="btnExecuteReset" class="btn btn-danger px-5 fw-bold" disabled>
+                        <span id="resetSpinner" class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true"></span>
+                        نعم، قم بإعادة الضبط الآن
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const dropZone = document.getElementById('drop-zone');
+        const logoInput = document.getElementById('logo-input');
+        const logoPreview = document.getElementById('logo-preview');
+        const logoPlaceholder = document.getElementById('logo-placeholder');
+        const dropText = document.getElementById('drop-text');
+        const btnRemove = document.getElementById('btn-remove-preview');
+        
+        // Open file selector on click
+        dropZone.addEventListener('click', () => {
+            logoInput.click();
+        });
+        
+        // Drag events
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'var(--primary-color)';
+            dropZone.style.backgroundColor = 'rgba(255,255,255,0.06)';
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.style.borderColor = 'rgba(255,255,255,0.1)';
+            dropZone.style.backgroundColor = 'rgba(255,255,255,0.02)';
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'rgba(255,255,255,0.1)';
+            dropZone.style.backgroundColor = 'rgba(255,255,255,0.02)';
+            
+            if (e.dataTransfer.files.length > 0) {
+                logoInput.files = e.dataTransfer.files;
+                handlePreview(e.dataTransfer.files[0]);
+            }
+        });
+        
+        // File selection event
+        logoInput.addEventListener('change', () => {
+            if (logoInput.files.length > 0) {
+                handlePreview(logoInput.files[0]);
+            }
+        });
+        
+        // Reset preview
+        btnRemove.addEventListener('click', (e) => {
+            e.stopPropagation();
+            logoInput.value = '';
+            
+            {% if settings.logo_path %}
+            logoPreview.src = "{{ settings.logo_path }}";
+            logoPreview.classList.remove('d-none');
+            if (logoPlaceholder) logoPlaceholder.classList.add('d-none');
+            {% else %}
+            logoPreview.src = "";
+            logoPreview.classList.add('d-none');
+            if (logoPlaceholder) logoPlaceholder.classList.remove('d-none');
+            {% endif %}
+            
+            btnRemove.style.display = 'none';
+            dropText.innerHTML = '<span class="text-primary fw-bold">اضغط هنا</span> أو اسحب الصورة هنا للرفع';
+        });
+        
+        function handlePreview(file) {
+            const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
+            if (!allowed.includes(file.type)) {
+                showToast('تنسيق الملف غير مدعوم! يرجى اختيار صورة بصيغة PNG أو JPG أو SVG.', 'danger');
+                logoInput.value = '';
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                logoPreview.src = e.target.result;
+                logoPreview.classList.remove('d-none');
+                if (logoPlaceholder) {
+                    logoPlaceholder.classList.add('d-none');
+                }
+                btnRemove.style.display = 'inline-block';
+                dropText.innerText = `ملف محدد: ${file.name}`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        {% if current_user.username == 'admin' %}
+        // Reset System Handler
+        const confirmResetInput = document.getElementById('confirmResetInput');
+        const btnExecuteReset = document.getElementById('btnExecuteReset');
+        const resetSpinner = document.getElementById('resetSpinner');
+        
+        if (confirmResetInput && btnExecuteReset) {
+            confirmResetInput.addEventListener('input', () => {
+                const text = confirmResetInput.value.trim();
+                if (text === 'RESET') {
+                    btnExecuteReset.removeAttribute('disabled');
+                } else {
+                    btnExecuteReset.setAttribute('disabled', 'true');
+                }
+            });
+            
+            btnExecuteReset.addEventListener('click', () => {
+                const text = confirmResetInput.value.trim();
+                if (text !== 'RESET') return;
+                
+                // Show loading states
+                btnExecuteReset.setAttribute('disabled', 'true');
+                confirmResetInput.setAttribute('disabled', 'true');
+                resetSpinner.classList.remove('d-none');
+                
+                fetch('/settings/reset', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ confirm_text: 'RESET' })
+                })
+                .then(response => response.json().then(data => ({ status: response.status, data })))
+                .then(({ status, data }) => {
+                    if (status === 200 && data.success) {
+                        showToast(data.message, 'success');
+                        
+                        // Close modal after showing message
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 2500);
+                    } else {
+                        // Re-enable input and button
+                        btnExecuteReset.removeAttribute('disabled');
+                        confirmResetInput.removeAttribute('disabled');
+                        resetSpinner.classList.add('d-none');
+                        
+                        const errMsg = data.message || 'حدث خطأ ما أثناء مسح البيانات.';
+                        showToast(errMsg, 'danger');
+                        alert('خطأ أثناء إعادة الضبط: ' + errMsg);
+                    }
+                })
+                .catch(error => {
+                    btnExecuteReset.removeAttribute('disabled');
+                    confirmResetInput.removeAttribute('disabled');
+                    resetSpinner.classList.add('d-none');
+                    
+                    showToast('فشل في الاتصال بالخادم. يرجى التحقق من تشغيل التطبيق.', 'danger');
+                    alert('خطأ في الاتصال بالخادم: ' + error);
+                });
+            });
+            
+            // Clear input on modal show/hide
+            const resetModalEl = document.getElementById('resetSystemModal');
+            if (resetModalEl) {
+                resetModalEl.addEventListener('show.bs.modal', () => {
+                    confirmResetInput.value = '';
+                    confirmResetInput.removeAttribute('disabled');
+                    btnExecuteReset.setAttribute('disabled', 'true');
+                    resetSpinner.classList.add('d-none');
+                });
+            }
+        }
+        {% endif %}
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block header_title %}سجل فواتير الشراء{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="glass-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <h5 class="mb-0 text-white fw-bold">سجلات فواتير التوريد وشراء البضاعة</h5>
+        <a href="{{ url_for('purchases.new_purchase_form') }}" class="btn btn-primary">إضافة فاتورة شراء جديدة</a>
+    </div>
+
+    <!-- Purchases Table -->
+    <div class="glass-card">
+        <div class="table-responsive-custom">
+            <table class="custom-table text-center">
+                <thead>
+                    <tr>
+                        <th>رقم الفاتورة</th>
+                        <th>المورد</th>
+                        <th>المجموع الإجمالي</th>
+                        <th>المبلغ المسدد</th>
+                        <th>المتبقي بالذمة</th>
+                        <th>طريقة السداد</th>
+                        <th>المسؤول</th>
+                        <th>التاريخ والوقت</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in purchases %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ p.invoice_number }}</td>
+                        <td>{{ p.supplier_name }}</td>
+                        <td class="text-warning">{{ p.total_amount }} {{ settings.currency }}</td>
+                        <td class="text-success">{{ p.paid_amount }} {{ settings.currency }}</td>
+                        <td class="text-danger fw-bold">
+                            {{ (p.total_amount - p.paid_amount) | float | round(2) }} {{ settings.currency }}
+                        </td>
+                        <td>
+                            {% if p.payment_method == 'cash' %}
+                            <span class="badge bg-success">نقدي</span>
+                            {% elif p.payment_method == 'bank' %}
+                            <span class="badge bg-primary">تحويل بنكي</span>
+                            {% else %}
+                            <span class="badge bg-danger">آجل بالذمة</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ p.username }}</td>
+                        <td class="small">{{ p.created_at }}</td>
+                        <td>
+                            <a href="{{ url_for('purchases.view_purchase', purchase_id=p.id) }}" class="btn btn-sm btn-outline-info">عرض الفاتورة</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">لا توجد فواتير شراء مسجلة حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

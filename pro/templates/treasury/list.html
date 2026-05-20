@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+
+{% block header_title %}الخزنة والوردية المصرفية{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    
+    <!-- Shift Control Cards -->
+    <div class="row g-3 mb-4">
+        <!-- Active Shift Info -->
+        <div class="col-md-6">
+            <div class="glass-card h-100">
+                <h5 class="text-white mb-3 fw-bold">حالة الوردية الحالية</h5>
+                
+                {% if has_open_shift and active_shift %}
+                <div class="alert alert-success py-2 px-3 mb-3">
+                    <strong>الوردية مفتوحة</strong><br>
+                    بواسطة الموظف: {{ current_user.username }}<br>
+                    تاريخ الفتح: {{ active_shift.opened_at }}
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <div class="border rounded p-2 bg-dark">
+                            <span class="small text-secondary">رصيد الافتتاح</span>
+                            <div class="fw-bold text-white">{{ active_shift.opening_balance }} {{ settings.currency }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-2 bg-success bg-opacity-10">
+                            <span class="small text-success">المتوقع بالدرج</span>
+                            <div class="fw-bold text-success">{{ active_shift.expected_balance | float | round(2) }} {{ settings.currency }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Close Shift Form -->
+                <form action="{{ url_for('treasury.close_shift') }}" method="POST" onsubmit="return confirm('هل أنت متأكد من رغبتك في إغلاق الوردية الحالية؟')">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">الرصيد الفعلي المتواجد بالدرج (العد اليدوي)</label>
+                        <input type="number" step="0.01" class="form-control" name="actual_balance" required placeholder="0.00">
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-sm w-100">إغلاق الوردية وتسوية الفروقات</button>
+                </form>
+                
+                {% else %}
+                <div class="alert alert-danger py-2 px-3 mb-3">
+                    <strong>الوردية مغلقة حالياً</strong><br>
+                    يجب فتح وردية جديدة لتتمكن من إتمام الفواتير والمبيعات وحفظها في الخزينة.
+                </div>
+                <!-- Open Shift Form -->
+                <form action="{{ url_for('treasury.open_shift') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">رصيد البداية الافتتاحي بالدرج</label>
+                        <input type="number" step="0.01" class="form-control" name="opening_balance" required value="0.00">
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm w-100">فتح وردية جديدة</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Cash Operations -->
+        <div class="col-md-6">
+            <div class="glass-card h-100">
+                <h5 class="text-white mb-3 fw-bold">العمليات النقدية السريعة</h5>
+                
+                <div class="row g-2 mb-4">
+                    <div class="col-6">
+                        <button class="btn btn-outline-success w-100 py-3 fw-semibold text-white" 
+                            data-bs-toggle="modal" data-bs-target="#depositModal" {% if not has_open_shift %}disabled{% endif %}>إيداع نقدي بالخزنة</button>
+                    </div>
+                    <div class="col-6">
+                        <button class="btn btn-outline-danger w-100 py-3 fw-semibold text-white" 
+                            data-bs-toggle="modal" data-bs-target="#withdrawModal" {% if not has_open_shift %}disabled{% endif %}>سحب نقدي من الخزنة</button>
+                    </div>
+                </div>
+                
+                <hr class="border-secondary mb-4">
+                
+                <!-- Expenses Fast Form -->
+                <h5 class="text-white mb-3 fw-bold">تسجيل مصروفات نقدية مباشرة</h5>
+                <form action="{{ url_for('treasury.add_expense') }}" method="POST" {% if not has_open_shift %}style="opacity: 0.5; pointer-events: none;"{% endif %}>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <input type="text" class="form-control" name="title" required placeholder="عنوان المصروف (مثال: كهرباء)">
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <input type="text" class="form-control" name="category" placeholder="القسم (مثال: فواتير)">
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-2">
+                            <input type="number" step="0.01" class="form-control" name="amount" required placeholder="المبلغ">
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <input type="text" class="form-control" name="notes" placeholder="ملاحظات">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 mt-2" {% if not has_open_shift %}disabled{% endif %}>تسجيل المصروف وخصمه من الخزنة</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Treasury Transactions History -->
+    <div class="row g-3">
+        <!-- Cash Transactions -->
+        <div class="col-md-7">
+            <div class="glass-card">
+                <h5 class="text-white mb-3 fw-bold">حركة المقبوضات والمدفوعات بالخزنة</h5>
+                <div class="table-responsive-custom" style="max-height: 400px;">
+                    <table class="custom-table text-center table-sm">
+                        <thead>
+                            <tr>
+                                <th>النوع</th>
+                                <th>القيمة</th>
+                                <th>رصيد الخزنة الجديد</th>
+                                <th>البيان والسبب</th>
+                                <th>الموظف</th>
+                                <th>التاريخ والوقت</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for tx in transactions %}
+                            <tr>
+                                <td>
+                                    {% if tx.type in ['sale_revenue', 'deposit', 'customer_payment'] %}
+                                    <span class="badge bg-success">داخل (+)</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">خارج (-)</span>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-bold {% if tx.type in ['sale_revenue', 'deposit', 'customer_payment'] %}text-success{% else %}text-danger{% endif %}">
+                                    {{ tx.amount }} {{ settings.currency }}
+                                </td>
+                                <td class="text-white">{{ tx.balance_after }}</td>
+                                <td class="small">{{ tx.description }}</td>
+                                <td>{{ tx.username }}</td>
+                                <td class="small">{{ tx.created_at }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">لا توجد حركات نقدية بالخزنة بعد.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Expenses Logs -->
+        <div class="col-md-5">
+            <div class="glass-card">
+                <h5 class="text-white mb-3 fw-bold text-warning">سجل المصروفات</h5>
+                <div class="table-responsive-custom" style="max-height: 400px;">
+                    <table class="custom-table text-center table-sm">
+                        <thead>
+                            <tr>
+                                <th>العنوان</th>
+                                <th>القسم</th>
+                                <th>المبلغ</th>
+                                <th>الموظف</th>
+                                <th>التاريخ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for exp in expenses %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ exp.title }}</td>
+                                <td><span class="badge bg-secondary">{{ exp.category }}</span></td>
+                                <td class="text-danger fw-bold">{{ exp.amount }} {{ settings.currency }}</td>
+                                <td>{{ exp.username }}</td>
+                                <td class="small">{{ exp.date }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">لا توجد مصروفات مسجلة بعد.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deposit Cash Modal -->
+<div class="modal fade" id="depositModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('treasury.deposit_cash') }}" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">إيداع نقدي إضافي بالخزنة</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">المبلغ المراد إيداعه</label>
+                        <input type="number" step="0.01" class="form-control" name="amount" required placeholder="0.00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">سبب الإيداع / البيان</label>
+                        <input type="text" class="form-control" name="description" placeholder="مثال: زيادة سيولة الدرج من المالك">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-success">إيداع</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Withdraw Cash Modal -->
+<div class="modal fade" id="withdrawModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('treasury.withdraw_cash') }}" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">سحب نقدي من الخزنة</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">المبلغ المراد سحبه</label>
+                        <input type="number" step="0.01" class="form-control" name="amount" required placeholder="0.00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">سبب السحب / البيان</label>
+                        <input type="text" class="form-control" name="description" placeholder="مثال: توريد مالي للبنك">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger">سحب</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

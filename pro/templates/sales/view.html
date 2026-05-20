@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+
+{% block header_title %}عرض تفاصيل فاتورة مبيعات #{{ sale.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <!-- Invoice Control Buttons -->
+    <div class="glass-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3 no-print">
+        <a href="{{ url_for('sales.sales_history') }}" class="btn btn-outline-secondary text-white">العودة للسجل</a>
+        <button class="btn btn-primary" onclick="window.print()">طباعة الفاتورة (A4/حراري)</button>
+    </div>
+
+    <!-- Print styling template invoice wrapper -->
+    <div class="glass-card" style="background-color: var(--bg-secondary); border: 1px solid var(--border-color);">
+        <div class="d-flex justify-content-between align-items-start border-bottom border-secondary pb-3 mb-4 flex-wrap g-3">
+            <div class="d-flex align-items-center gap-3">
+                {% if settings.logo_path %}
+                <img src="{{ settings.logo_path }}" alt="Logo" class="rounded-3" style="max-height: 60px; object-fit: contain;">
+                {% endif %}
+                <div>
+                    <h4 class="text-white fw-bold mb-1">{{ settings.store_name }}</h4>
+                    {% if settings.phone %}<span class="text-secondary small d-block">الهاتف: {{ settings.phone }}</span>{% endif %}
+                    {% if settings.address %}<span class="text-secondary small d-block">العنوان: {{ settings.address }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="text-md-start text-center">
+                <h5 class="text-success fw-bold mb-1">فاتورة مبيعات مبسطة</h5>
+                <span class="text-white">رقم الفاتورة: {{ sale.invoice_number }}</span><br>
+                <span class="text-secondary small">تاريخ التحرير: {{ sale.created_at }}</span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <h6 class="text-secondary small mb-1">العميل:</h6>
+                <div class="fw-bold text-white fs-6">{{ customer_name }}</div>
+            </div>
+            <div class="col-md-6 text-md-start">
+                <h6 class="text-secondary small mb-1">الكاشير المسؤول:</h6>
+                <div class="fw-bold text-white fs-6">{{ sale.username }}</div>
+            </div>
+        </div>
+
+        <h5 class="text-white fw-bold mb-3">الأصناف المبيعة</h5>
+        
+        <div class="table-responsive-custom mb-4">
+            <table class="custom-table text-center table-sm">
+                <thead>
+                    <tr>
+                        <th>اسم المنتج</th>
+                        <th>سعر الوحدة</th>
+                        <th>الكمية المبيعة</th>
+                        <th>المجموع الصافي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ item.name }}</td>
+                        <td>{{ item.price | float | round(2) }} {{ settings.currency }}</td>
+                        <td>{{ item.qty }}</td>
+                        <td class="text-white fw-bold">{{ item.total | float | round(2) }} {{ settings.currency }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row justify-content-end">
+            <div class="col-md-5">
+                <div class="border rounded p-3 bg-dark">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-secondary">المجموع الفرعي:</span>
+                        <span class="text-white fw-bold">{{ sale.total_amount | float | round(2) }} {{ settings.currency }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-warning">إجمالي الخصم:</span>
+                        <span class="text-warning fw-bold">- {{ sale.discount | float | round(2) }} {{ settings.currency }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2 pt-2 border-top border-secondary">
+                        <span class="text-secondary">المبلغ المطلوب (الصافي):</span>
+                        <span class="text-white fw-bold">{{ sale.payable_amount | float | round(2) }} {{ settings.currency }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-success">المدفوع للدرج:</span>
+                        <span class="text-success fw-bold">{{ sale.paid_amount | float | round(2) }} {{ settings.currency }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2 border-top border-secondary">
+                        <span class="text-secondary">المتبقي الآجل على العميل:</span>
+                        <span class="text-danger fw-bold fs-5">
+                            {{ sale.due_amount | float | round(2) }} {{ settings.currency }}
+                        </span>
+                    </div>
+                    <div class="d-flex justify-content-between mt-2 pt-2 border-top border-secondary small text-secondary">
+                        <span>طريقة الدفع:</span>
+                        <span>
+                            {% if sale.payment_method == 'cash' %}نقدي
+                            {% elif sale.payment_method == 'card' %}مدى
+                            {% elif sale.payment_method == 'credit' %}آجل على الحساب
+                            {% else %}تحويل بنكي / إلكتروني{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% if settings.footer_text %}
+        <div class="text-center mt-4 pt-3 border-top border-secondary border-opacity-25 small text-secondary">
+            {{ settings.footer_text }}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const prepareThermalReceipt = () => {
+            const printSection = document.getElementById('print-receipt-section');
+            if (!printSection) return;
+            
+            const settings = {
+                storeName: "{{ settings.store_name }}",
+                logoPath: "{{ settings.logo_path or '' }}",
+                phone: "{{ settings.phone or '' }}",
+                address: "{{ settings.address or '' }}",
+                currency: "{{ settings.currency }}",
+                footerText: "{{ settings.footer_text or '' }}"
+            };
+            
+            const items = [
+                {% for item in items %}
+                {
+                    name: "{{ item.name }}",
+                    qty: parseFloat("{{ item.qty }}") || 0,
+                    price: parseFloat("{{ item.price }}") || 0,
+                    total: parseFloat("{{ item.total }}") || 0
+                },
+                {% endfor %}
+            ];
+            
+            let itemsRows = '';
+            items.forEach(item => {
+                itemsRows += `
+                    <tr style="font-size: 13px;">
+                        <td style="text-align: right; padding: 5px 0; font-weight: normal; color: #000;">${item.name}</td>
+                        <td style="text-align: center; padding: 5px 0; font-weight: normal; color: #000;">${item.qty}</td>
+                        <td style="text-align: left; padding: 5px 0; font-weight: normal; color: #000;">${item.total.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            
+            const customerName = "{{ customer_name }}";
+            const cashier = "{{ sale.username }}";
+            const invoiceNumber = "{{ sale.invoice_number }}";
+            const createdAt = "{{ sale.created_at }}";
+            const totalAmount = parseFloat("{{ sale.total_amount }}") || 0;
+            const discount = parseFloat("{{ sale.discount }}") || 0;
+            const payableAmount = parseFloat("{{ sale.payable_amount }}") || 0;
+            const paidAmount = parseFloat("{{ sale.paid_amount }}") || 0;
+            const dueAmount = parseFloat("{{ sale.due_amount }}") || 0;
+            const paymentMethod = "{{ sale.payment_method }}";
+            
+            const payMethodText = paymentMethod === 'cash' ? 'نقدي' : paymentMethod === 'card' ? 'مدى' : paymentMethod === 'credit' ? 'آجل' : 'تحويل';
+            
+            printSection.innerHTML = `
+                <div class="thermal-receipt" style="direction: rtl; text-align: center; font-family: 'Courier New', Courier, monospace, sans-serif; color: #000; width: 100%; max-width: 80mm; margin: 0 auto; padding: 4mm; box-sizing: border-box; background-color: #fff; line-height: 1.4; font-size: 13px;">
+                    
+                    ${settings.logoPath ? `<img src="${settings.logoPath}" alt="Logo" style="max-height: 60px; width: auto; object-fit: contain; margin-bottom: 8px; filter: grayscale(100%);"><br>` : ''}
+                    
+                    <h1 style="margin: 0; font-size: 24px; font-weight: bold; font-family: 'Tajawal', 'Outfit', sans-serif; letter-spacing: 0.5px; color: #000;">${settings.storeName}</h1>
+                    <p style="margin: 4px 0 2px 0; font-size: 14px; font-weight: normal; font-family: 'Tajawal', sans-serif; color: #000;">فاتورة مبيعات مبسطة</p>
+                    <p style="margin: 2px 0; font-size: 13px; color: #000;">تاريخ: ${createdAt}</p>
+                    <h2 style="margin: 4px 0; font-size: 15px; font-weight: bold; color: #000;">رقم الفاتورة: ${invoiceNumber}</h2>
+                    
+                    <div style="border-top: 1px dashed #000; margin: 8px 0;"></div>
+                    
+                    <div style="text-align: right; font-size: 13px; line-height: 1.6; margin-bottom: 8px; color: #000;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span><strong>العميل:</strong> ${customerName}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span><strong>الكاشير:</strong> ${cashier}</span>
+                        </div>
+                    </div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 5px;">
+                        <thead>
+                            <tr style="font-weight: bold; font-size: 13px; color: #000;">
+                                <th style="text-align: right; padding-bottom: 5px; width: 50%; border-bottom: 1.5px dotted #000; font-weight: bold;">الصنف</th>
+                                <th style="text-align: center; padding-bottom: 5px; width: 20%; border-bottom: 1.5px dotted #000; font-weight: bold;">الكمية</th>
+                                <th style="text-align: left; padding-bottom: 5px; width: 30%; border-bottom: 1.5px dotted #000; font-weight: bold;">المجموع</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${itemsRows}
+                        </tbody>
+                    </table>
+                    
+                    <div style="border-top: 1px dotted #000; margin: 8px 0 4px 0;"></div>
+                    
+                    <div style="font-size: 13px; line-height: 1.7; text-align: right; color: #000;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                            <span>المجموع الفرعي:</span>
+                            <span>${totalAmount.toFixed(2)} ${settings.currency}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                            <span>الخصم:</span>
+                            <span>${discount.toFixed(2)} ${settings.currency}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 14px; margin-bottom: 2px; border-bottom: 1px dotted #000; padding-bottom: 2px;">
+                            <span>المبلغ المطلوب:</span>
+                            <span>${payableAmount.toFixed(2)} ${settings.currency}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                            <span>المدفوع:</span>
+                            <span>${paidAmount.toFixed(2)} ${settings.currency}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                            <span>المتبقي (الآجل):</span>
+                            <span>${dueAmount.toFixed(2)} ${settings.currency}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                            <span>طريقة الدفع:</span>
+                            <span>${payMethodText}</span>
+                        </div>
+                    </div>
+                    
+                    <div style="border-top: 1px dashed #000; margin: 10px 0 6px 0;"></div>
+                    
+                    <div style="text-align: center; font-size: 13px; font-weight: bold; line-height: 1.5; color: #000;">
+                        <div>شكراً لزيارتكم!</div>
+                        <div style="font-size: 11px; font-weight: normal; margin-top: 2px; color: #333;">
+                            نظام مبيعات محلي ${settings.storeName}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+        
+        prepareThermalReceipt();
+    });
+</script>
+{% endblock %}

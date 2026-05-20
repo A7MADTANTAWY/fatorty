@@ -1,0 +1,399 @@
+{% extends 'base.html' %}
+
+{% block header_title %}التقارير والإحصائيات المالية{% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        @page {
+            size: A4 landscape;
+            margin: 8mm;
+        }
+    }
+</style>
+<div class="container-fluid p-0">
+    
+    <!-- Stripe/Vercel-style Action Filter Bar -->
+    <div class="glass-card mb-4 no-print" style="padding: 15px 20px; border-bottom: 2px solid var(--accent); border-radius: var(--border-radius);">
+        <div class="d-flex flex-wrap align-items-center justify-content-between g-3 gap-3">
+            <!-- Filter Inputs -->
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-secondary small fw-bold text-nowrap">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> 
+                        من تاريخ
+                    </span>
+                    <input type="date" class="form-control form-control-sm text-center bg-dark text-white border-secondary rounded-2 px-2 py-1" id="start-date" value="{{ today }}" style="width: 140px; font-family: monospace;">
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-secondary small fw-bold text-nowrap">إلى تاريخ</span>
+                    <input type="date" class="form-control form-control-sm text-center bg-dark text-white border-secondary rounded-2 px-2 py-1" id="end-date" value="{{ today }}" style="width: 140px; font-family: monospace;">
+                </div>
+            </div>
+            
+            <!-- Actions Buttons -->
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-primary px-3 fw-bold d-flex align-items-center gap-1" id="btn-fetch-report" style="height: 36px; border-radius: 8px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>استعراض التقرير</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success px-3 fw-bold d-flex align-items-center gap-1" id="btn-export-excel" style="height: 36px; border-radius: 8px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>تصدير Excel</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-light px-3 fw-bold d-flex align-items-center gap-1 text-white border-secondary" onclick="window.print()" style="height: 36px; border-radius: 8px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                    <span>طباعة التقرير</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main printable document scope wrapper -->
+    <div class="print-report-section">
+        
+        <!-- Print-only elegant header -->
+        <div class="d-none d-print-block text-center mb-4 border-bottom pb-3">
+            {% if settings.logo_path %}
+            <img src="{{ settings.logo_path }}" alt="Logo" class="mb-2" style="max-height: 50px; object-fit: contain;">
+            {% endif %}
+            <h3 class="fw-bold mb-1" style="color: #000;">{{ settings.store_name }}</h3>
+            <h5 class="text-muted small mb-2">تقرير التحليل المالي والإحصائي للفترة</h5>
+            <p class="mb-0 small" style="font-size: 13px;">من تاريخ: <strong id="print-start-date" style="font-family: monospace;">-</strong> | إلى تاريخ: <strong id="print-end-date" style="font-family: monospace;">-</strong></p>
+        </div>
+        
+        <!-- Premium Stat Cards Grid -->
+        <div class="row g-3 mb-4">
+            <!-- 1. Total Sales Revenue -->
+            <div class="col-xl-3 col-sm-6 col-12">
+                <div class="stat-card" style="--card-accent: var(--success); --icon-color: var(--success); --icon-color-rgb: 5, 196, 107;">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title text-secondary">إجمالي المبيعات</span>
+                        <div class="stat-card-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card-value text-success">
+                        <span id="stat-revenue">0.00</span>
+                        <span class="stat-card-currency">{{ settings.currency }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 2. Cost of Goods Sold -->
+            <div class="col-xl-3 col-sm-6 col-12">
+                <div class="stat-card" style="--card-accent: var(--warning); --icon-color: var(--warning); --icon-color-rgb: 255, 192, 72;">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title text-secondary">تكلفة المشتريات المباعة</span>
+                        <div class="stat-card-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card-value text-warning">
+                        <span id="stat-cost">0.00</span>
+                        <span class="stat-card-currency">{{ settings.currency }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 3. Total Expenses -->
+            <div class="col-xl-3 col-sm-6 col-12">
+                <div class="stat-card" style="--card-accent: var(--danger); --icon-color: var(--danger); --icon-color-rgb: 255, 94, 87;">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title text-secondary">المصروفات التشغيلية</span>
+                        <div class="stat-card-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card-value text-danger">
+                        <span id="stat-expenses">0.00</span>
+                        <span class="stat-card-currency">{{ settings.currency }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 4. Net Profit -->
+            <div class="col-xl-3 col-sm-6 col-12">
+                <div class="stat-card" style="--card-accent: var(--info); --icon-color: var(--info); --icon-color-rgb: 15, 188, 249;">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title text-secondary">صافي الأرباح</span>
+                        <div class="stat-card-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        </div>
+                    </div>
+                    <div class="stat-card-value text-info">
+                        <span id="stat-net-profit">0.00</span>
+                        <span class="stat-card-currency">{{ settings.currency }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Secondary Financial Analysis Row (Inventory Value & Debts) -->
+        <div class="row g-3 mb-4">
+            <!-- Left: Inventory valuation -->
+            <div class="col-xl-6 col-12">
+                <div class="glass-card h-100 p-3" style="border-right: 4px solid var(--accent); border-radius: var(--border-radius);">
+                    <h6 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                        تقييم وجرد المخزون الحالي
+                    </h6>
+                    <div class="row g-3 text-center">
+                        <div class="col-sm-6 col-12">
+                            <div class="p-3 border border-secondary border-opacity-25 rounded bg-dark bg-opacity-25">
+                                <span class="d-block small text-secondary mb-2">بسعر الشراء (التكلفة)</span>
+                                <h5 class="mb-0 fw-bold text-warning" style="font-family: monospace; font-size: 18px;"><span id="stat-inv-cost">0.00</span> <span style="font-size: 11px; font-weight: normal;">{{ settings.currency }}</span></h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-12">
+                            <div class="p-3 border border-secondary border-opacity-25 rounded bg-dark bg-opacity-25">
+                                <span class="d-block small text-secondary mb-2">بسعر البيع (التقديرية)</span>
+                                <h5 class="mb-0 fw-bold text-success" style="font-family: monospace; font-size: 18px;"><span id="stat-inv-sell">0.00</span> <span style="font-size: 11px; font-weight: normal;">{{ settings.currency }}</span></h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-center text-secondary small pt-2 border-top border-secondary border-opacity-10">
+                        إجمالي الأصناف: <strong class="text-white mx-1" id="stat-prod-count">0</strong> صنف 
+                        | الأصناف منخفضة المخزون: <strong class="text-danger mx-1" id="stat-low-stock">0</strong> أصناف
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: External Debts -->
+            <div class="col-xl-6 col-12">
+                <div class="glass-card h-100 p-3" style="border-right: 4px solid var(--accent); border-radius: var(--border-radius);">
+                    <h6 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                        الديون والالتزامات الخارجية
+                    </h6>
+                    <div class="row g-3 text-center">
+                        <div class="col-sm-6 col-12">
+                            <div class="p-3 border border-secondary border-opacity-25 rounded bg-dark bg-opacity-25">
+                                <span class="d-block small text-secondary mb-2">ديون العملاء (لنا)</span>
+                                <h5 class="mb-0 fw-bold text-info" style="font-family: monospace; font-size: 18px;"><span id="stat-cust-debt">0.00</span> <span style="font-size: 11px; font-weight: normal;">{{ settings.currency }}</span></h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-12">
+                            <div class="p-3 border border-secondary border-opacity-25 rounded bg-dark bg-opacity-25">
+                                <span class="d-block small text-secondary mb-2">مستحقات الموردين (علينا)</span>
+                                <h5 class="mb-0 fw-bold text-danger" style="font-family: monospace; font-size: 18px;"><span id="stat-sup-debt">0.00</span> <span style="font-size: 11px; font-weight: normal;">{{ settings.currency }}</span></h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-center text-secondary small pt-2 border-top border-secondary border-opacity-10">
+                        حالة الحسابات والذمم المدينة والدائنة المسجلة حالياً بالكامل
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Asymmetric Detailed Records Grid -->
+        <div class="row g-3">
+            <!-- Left: Sales Invoices (58%) -->
+            <div class="col-xl-7 col-12">
+                <div class="glass-card p-3" style="border-radius: var(--border-radius);">
+                    <h6 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-success"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        سجل الفواتير المحفوظة خلال الفترة
+                    </h6>
+                    <div class="table-responsive-custom" style="max-height: 280px; overflow-y: auto;">
+                        <table class="custom-table text-center table-sm" style="min-width: 500px;">
+                            <thead>
+                                <tr>
+                                    <th>رقم الفاتورة</th>
+                                    <th>الصافي المطلوب</th>
+                                    <th>الخصم</th>
+                                    <th>طريقة الدفع</th>
+                                    <th>التاريخ والوقت</th>
+                                </tr>
+                            </thead>
+                            <tbody id="report-sales-body">
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">جاري تحميل السجلات...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Expenses (42%) -->
+            <div class="col-xl-5 col-12">
+                <div class="glass-card p-3" style="border-radius: var(--border-radius);">
+                    <h6 class="text-white fw-bold mb-3 d-flex align-items-center gap-2 text-danger">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        المصروفات التشغيلية المفصلة
+                    </h6>
+                    <div class="table-responsive-custom" style="max-height: 280px; overflow-y: auto;">
+                        <table class="custom-table text-center table-sm" style="min-width: 350px;">
+                            <thead>
+                                <tr>
+                                    <th>بند الصرف</th>
+                                    <th>القسم</th>
+                                    <th>المبلغ</th>
+                                    <th>التاريخ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="report-expenses-body">
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">جاري تحميل السجلات...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const btnFetch = document.getElementById('btn-fetch-report');
+        const btnExport = document.getElementById('btn-export-excel');
+        const currencySymbol = "{{ settings.currency }}";
+        
+        const fetchReportData = (e) => {
+            if (e) e.preventDefault();
+            
+            // Set premium loading state with spinner
+            if (btnFetch) {
+                btnFetch.disabled = true;
+                btnFetch.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" style="width: 13px; height: 13px;"></span> جاري جلب البيانات...`;
+            }
+            
+            const start = document.getElementById('start-date').value;
+            const end = document.getElementById('end-date').value;
+            
+            // Set print view labels
+            document.getElementById('print-start-date').innerText = start;
+            document.getElementById('print-end-date').innerText = end;
+            
+            // Premium micro-interaction: fade out text during request
+            const metrics = document.querySelectorAll('.stat-card-value, #stat-inv-cost, #stat-inv-sell, #stat-cust-debt, #stat-sup-debt');
+            metrics.forEach(el => {
+                el.style.opacity = '0.35';
+                el.style.transition = 'opacity 0.25s ease';
+            });
+            
+            fetch(`/reports/data?start_date=${start}&end_date=${end}`)
+                .then(res => {
+                    if (!res.ok) throw new Error('خطأ في استجابة الخادم');
+                    return res.json();
+                })
+                .then(data => {
+                    const s = data.summary;
+                    
+                    // Populate statistics safely
+                    document.getElementById('stat-revenue').innerText = parseFloat(s.sales_revenue || 0).toFixed(2);
+                    document.getElementById('stat-cost').innerText = parseFloat(s.cost_of_sales || 0).toFixed(2);
+                    document.getElementById('stat-expenses').innerText = parseFloat(s.expenses || 0).toFixed(2);
+                    document.getElementById('stat-net-profit').innerText = parseFloat(s.net_profit || 0).toFixed(2);
+                    
+                    document.getElementById('stat-inv-cost').innerText = parseFloat(s.inventory_cost_value || 0).toFixed(2);
+                    document.getElementById('stat-inv-sell').innerText = parseFloat(s.inventory_selling_value || 0).toFixed(2);
+                    document.getElementById('stat-prod-count').innerText = s.total_products_count || 0;
+                    document.getElementById('stat-low-stock').innerText = s.low_stock_count || 0;
+                    
+                    document.getElementById('stat-cust-debt').innerText = parseFloat(s.customer_credits || 0).toFixed(2);
+                    document.getElementById('stat-sup-debt').innerText = parseFloat(s.supplier_debts || 0).toFixed(2);
+                    
+                    // Populate sales list
+                    const salesBody = document.getElementById('report-sales-body');
+                    salesBody.innerHTML = '';
+                    if (!data.sales || data.sales.length === 0) {
+                        salesBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">لا توجد مبيعات في هذه الفترة.</td></tr>';
+                    } else {
+                        data.sales.forEach(sale => {
+                            const payable = parseFloat(sale.payable_amount || 0).toFixed(2);
+                            const discountVal = parseFloat(sale.discount || 0).toFixed(2);
+                            const payMethod = sale.payment_method;
+                            let payBadge = '';
+                            if (payMethod === 'cash') {
+                                payBadge = '<span class="badge bg-success text-white px-2 py-1 rounded-pill" style="font-size: 11px;">نقدي</span>';
+                            } else if (payMethod === 'card') {
+                                payBadge = '<span class="badge bg-info text-white px-2 py-1 rounded-pill" style="font-size: 11px;">مدى</span>';
+                            } else if (payMethod === 'credit') {
+                                payBadge = '<span class="badge bg-warning text-dark px-2 py-1 rounded-pill" style="font-size: 11px;">آجل</span>';
+                            } else {
+                                payBadge = '<span class="badge bg-secondary text-white px-2 py-1 rounded-pill" style="font-size: 11px;">تحويل</span>';
+                            }
+                            
+                            salesBody.innerHTML += `
+                                <tr class="align-middle">
+                                    <td class="fw-bold text-white" style="font-family: monospace; font-size: 13px;">${sale.invoice_number || ''}</td>
+                                    <td class="text-success fw-bold" style="font-family: monospace; font-size: 13px;">${payable} ${currencySymbol}</td>
+                                    <td class="text-warning" style="font-family: monospace; font-size: 13px;">${discountVal}</td>
+                                    <td>${payBadge}</td>
+                                    <td class="small" style="font-family: monospace; font-size: 11.5px;">${sale.created_at || ''}</td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    
+                    // Populate expenses list
+                    const expBody = document.getElementById('report-expenses-body');
+                    expBody.innerHTML = '';
+                    if (!data.expenses || data.expenses.length === 0) {
+                        expBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">لا توجد مصروفات في هذه الفترة.</td></tr>';
+                    } else {
+                        data.expenses.forEach(exp => {
+                            const amt = parseFloat(exp.amount || 0).toFixed(2);
+                            const dateStr = (exp.date || '').split(' ')[0] || '';
+                            expBody.innerHTML += `
+                                <tr class="align-middle">
+                                    <td class="fw-bold text-white">${exp.title || ''}</td>
+                                    <td><span class="badge bg-secondary rounded-pill px-2 py-1" style="font-size: 10.5px;">${exp.category || ''}</span></td>
+                                    <td class="text-danger fw-bold" style="font-family: monospace; font-size: 13px;">${amt} ${currencySymbol}</td>
+                                    <td class="small" style="font-family: monospace; font-size: 11.5px;">${dateStr}</td>
+                                </tr>
+                            `;
+                        });
+                    }
+                })
+                .catch(err => {
+                    if (window.showToast) {
+                        window.showToast('خطأ في استرجاع بيانات التقرير.', 'danger');
+                    } else {
+                        alert('خطأ في استرجاع بيانات التقرير.');
+                    }
+                    console.error(err);
+                })
+                .finally(() => {
+                    // Restore loading transition opacity
+                    metrics.forEach(el => {
+                        el.style.opacity = '1';
+                    });
+                    
+                    // Restore button state
+                    if (btnFetch) {
+                        btnFetch.disabled = false;
+                        btnFetch.innerHTML = `
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <span>استعراض التقرير</span>
+                        `;
+                    }
+                });
+        };
+        
+        if (btnFetch) {
+            btnFetch.addEventListener('click', fetchReportData);
+        }
+        
+        if (btnExport) {
+            btnExport.addEventListener('click', (e) => {
+                e.preventDefault();
+                const start = document.getElementById('start-date').value;
+                const end = document.getElementById('end-date').value;
+                window.location.href = `/reports/export?start_date=${start}&end_date=${end}`;
+            });
+        }
+        
+        // Load initial data
+        fetchReportData();
+    });
+</script>
+{% endblock %}

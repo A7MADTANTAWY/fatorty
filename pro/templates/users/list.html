@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+
+{% block header_title %}إدارة المستخدمين والصلاحيات{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="glass-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <h5 class="mb-0 text-white fw-bold">إدارة حسابات الموظفين وصلاحياتهم</h5>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">إضافة مستخدم جديد</button>
+    </div>
+
+    <!-- Users Grid/Table -->
+    <div class="glass-card">
+        <div class="table-responsive-custom">
+            <table class="custom-table text-center">
+                <thead>
+                    <tr>
+                        <th>اسم المستخدم</th>
+                        <th>الدور الوظيفي</th>
+                        <th>الأقسام المصرح له بدخولها</th>
+                        <th>تاريخ الإنشاء</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ user.username }}</td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                            <span class="badge bg-danger">مدير (Admin)</span>
+                            {% else %}
+                            <span class="badge bg-primary">كاشير (Cashier)</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                            <span class="text-secondary small">كامل صلاحيات التحكم في النظام</span>
+                            {% else %}
+                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                {% for perm in user.permissions.split(',') %}
+                                {% if perm %}
+                                <span class="badge bg-dark border border-secondary">{{ perm }}</span>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ user.created_at }}</td>
+                        <td>
+                            <div class="d-flex justify-content-center gap-1">
+                                <button class="btn btn-sm btn-outline-primary" onclick="openEditModal({{ user | tojson }})">تعديل وصلاحيات</button>
+                                {% if user.username != 'admin' %}
+                                <form action="{{ url_for('users.delete_user_route', user_id=user.id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من حذف هذا المستخدم؟')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">لا يوجد مستخدمين مسجلين حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('users.add_user') }}" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">إضافة مستخدم جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">اسم المستخدم</label>
+                        <input type="text" class="form-control" name="username" required placeholder="اسم المستخدم">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">كلمة المرور الافتتاحية</label>
+                        <input type="password" class="form-control" name="password" required placeholder="أدخل كلمة مرور قوية">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">الدور</label>
+                        <select class="form-select" name="role" id="add-role">
+                            <option value="cashier">كاشير (صلاحيات محدودة)</option>
+                            <option value="admin">مدير النظام (كامل الصلاحيات)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="add-permissions-section">
+                        <label class="form-label d-block">تحديد صلاحيات الأقسام:</label>
+                        <div class="row g-2">
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="sales" checked> شاشة البيع POS</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="products"> المنتجات والمخزن</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="customers"> العملاء والآجل</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="suppliers"> الموردين</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="purchases"> فواتير الشراء</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="treasury"> الخزنة والوردية</label></div>
+                            <div class="col-6"><label><input type="checkbox" name="permissions" value="reports"> التقارير المالية</label></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ الحساب</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="edit-user-form" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">تعديل بيانات وصلاحيات الحساب</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">الدور الوظيفي</label>
+                        <select class="form-select" name="role" id="edit-role">
+                            <option value="cashier">كاشير</option>
+                            <option value="admin">مدير</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="edit-permissions-section">
+                        <label class="form-label d-block">تحديد صلاحيات الأقسام:</label>
+                        <div class="row g-2">
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="sales"> شاشة البيع POS</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="products"> المنتجات والمخزن</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="customers"> العملاء والآجل</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="suppliers"> الموردين</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="purchases"> فواتير الشراء</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="treasury"> الخزنة والوردية</label></div>
+                            <div class="col-6"><label><input type="checkbox" class="edit-perm-check" name="permissions" value="reports"> التقارير المالية</label></div>
+                        </div>
+                    </div>
+                    
+                    <hr class="border-secondary my-3">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">تغيير كلمة المرور لهذا الحساب</label>
+                        <input type="password" class="form-control" name="password" placeholder="اتركه فارغاً للاحتفاظ بكلمة المرور القديمة">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">تحديث الصلاحيات والحفظ</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Toggle add permissions when role changes
+        const addRole = document.getElementById('add-role');
+        const addPerms = document.getElementById('add-permissions-section');
+        addRole.addEventListener('change', () => {
+            addPerms.style.display = addRole.value === 'admin' ? 'none' : 'block';
+        });
+        
+        const editRole = document.getElementById('edit-role');
+        const editPerms = document.getElementById('edit-permissions-section');
+        editRole.addEventListener('change', () => {
+            editPerms.style.display = editRole.value === 'admin' ? 'none' : 'block';
+        });
+    });
+
+    function openEditModal(user) {
+        document.getElementById('edit-user-form').action = `/users/edit/${user.id}`;
+        document.getElementById('edit-role').value = user.role;
+        
+        // Hide permissions if admin
+        const editPerms = document.getElementById('edit-permissions-section');
+        editPerms.style.display = user.role === 'admin' ? 'none' : 'block';
+        
+        // Set checkboxes
+        const perms = user.permissions.split(',');
+        document.querySelectorAll('.edit-perm-check').forEach(chk => {
+            chk.checked = perms.includes(chk.value);
+        });
+        
+        const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+        modal.show();
+    }
+</script>
+{% endblock %}

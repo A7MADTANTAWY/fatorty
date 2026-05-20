@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+
+{% block header_title %}لوحة التحكم الرئيسية{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <!-- Sales Today -->
+        <div class="col-md-3">
+            <div class="glass-card dashboard-stat-card">
+                <div>
+                    <span class="text-secondary small">إجمالي مبيعات اليوم</span>
+                    <h3 class="mb-0 mt-2 fw-bold text-success">{{ sales_today | float | round(2) }} {{ settings.currency }}</h3>
+                </div>
+                <div class="stat-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Net Profit Today -->
+        <div class="col-md-3">
+            <div class="glass-card dashboard-stat-card">
+                <div>
+                    <span class="text-secondary small">صافي ربح اليوم</span>
+                    <h3 class="mb-0 mt-2 fw-bold text-info">{{ profit_today | float | round(2) }} {{ settings.currency }}</h3>
+                </div>
+                <div class="stat-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Invoices Count Today -->
+        <div class="col-md-3">
+            <div class="glass-card dashboard-stat-card">
+                <div>
+                    <span class="text-secondary small">عدد فواتير اليوم</span>
+                    <h3 class="mb-0 mt-2 fw-bold text-warning">{{ invoices_today }} فاتورة</h3>
+                </div>
+                <div class="stat-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Treasury Drawer Balance -->
+        <div class="col-md-3">
+            <div class="glass-card dashboard-stat-card">
+                <div>
+                    <span class="text-secondary small">الرصيد الفعلي بالخزنة</span>
+                    <h3 class="mb-0 mt-2 fw-bold text-primary">{{ treasury_balance | float | round(2) }} {{ settings.currency }}</h3>
+                </div>
+                <div class="stat-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts & Tables Row -->
+    <div class="row g-3">
+        <!-- Sales Chart -->
+        <div class="col-md-7">
+            <div class="glass-card mb-3 h-100">
+                <h5 class="text-white mb-4 fw-bold">حجم مبيعات الأسبوع الأخير</h5>
+                <div style="height: 300px; position: relative;">
+                    <canvas id="sales-weekly-chart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions & Reset Password -->
+        <div class="col-md-5">
+            <div class="glass-card h-100">
+                <h5 class="text-white mb-3 fw-bold">إجراءات سريعة</h5>
+                
+                <div class="d-grid gap-2 mb-4">
+                    {% if 'sales' in current_user.permissions.split(',') or current_user.role == 'admin' %}
+                    <a href="{{ url_for('sales.pos_interface') }}" class="btn btn-primary btn-lg text-start py-3">
+                        نقطة بيع سريعة (POS)
+                    </a>
+                    {% endif %}
+                    {% if 'products' in current_user.permissions.split(',') or current_user.role == 'admin' %}
+                    <a href="{{ url_for('products.list_products') }}" class="btn btn-outline-secondary btn-lg text-start py-3 text-white">
+                        إدارة المنتجات والمخزن
+                    </a>
+                    {% endif %}
+                </div>
+                
+                <hr class="border-secondary mb-4">
+                
+                <h5 class="text-white mb-3 fw-bold">تغيير كلمة المرور</h5>
+                <form action="{{ url_for('users.reset_password') }}" method="POST">
+                    <div class="mb-3">
+                        <input type="password" class="form-control" name="old_password" required placeholder="كلمة المرور القديمة">
+                    </div>
+                    <div class="mb-3">
+                        <input type="password" class="form-control" name="new_password" required placeholder="كلمة المرور الجديدة">
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">تحديث كلمة المرور</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Tables Row -->
+    <div class="row g-3 mt-2">
+        <!-- Low Stock Alerts -->
+        <div class="col-md-6">
+            <div class="glass-card">
+                <h5 class="text-white mb-3 fw-bold text-danger d-flex align-items-center gap-2">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    تنبيهات نقص المخزون
+                </h5>
+                <div class="table-responsive-custom">
+                    <table class="custom-table text-center">
+                        <thead>
+                            <tr>
+                                <th>اسم المنتج</th>
+                                <th>الباركود</th>
+                                <th>المخزون الحالي</th>
+                                <th>الحد الأدنى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for prod in low_stock %}
+                            <tr>
+                                <td>{{ prod.name }}</td>
+                                <td>{{ prod.barcode }}</td>
+                                <td class="text-danger fw-bold">{{ prod.stock }}</td>
+                                <td>{{ prod.min_stock }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted">جميع المنتجات متوفرة بمخزون كافٍ.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Sales -->
+        <div class="col-md-6">
+            <div class="glass-card">
+                <h5 class="text-white mb-3 fw-bold d-flex align-items-center gap-2">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    آخر المبيعات المحفوظة
+                </h5>
+                <div class="table-responsive-custom">
+                    <table class="custom-table text-center">
+                        <thead>
+                            <tr>
+                                <th>رقم الفاتورة</th>
+                                <th>العميل</th>
+                                <th>طريقة الدفع</th>
+                                <th>المجموع</th>
+                                <th>التاريخ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in last_sales %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ sale.invoice_number }}</td>
+                                <td>{{ sale.customer_name }}</td>
+                                <td>
+                                    {% if sale.payment_method == 'cash' %}
+                                    <span class="badge bg-success">نقدي</span>
+                                    {% elif sale.payment_method == 'card' %}
+                                    <span class="badge bg-primary">مدى</span>
+                                    {% elif sale.payment_method == 'credit' %}
+                                    <span class="badge bg-danger">آجل</span>
+                                    {% else %}
+                                    <span class="badge bg-info">تحويل</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-success fw-semibold">{{ sale.payable_amount }} {{ settings.currency }}</td>
+                                <td class="small">{{ sale.created_at }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">لا توجد مبيعات مسجلة اليوم بعد.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Chart.js local file integration -->
+<script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Load data dynamically
+        const ctx = document.getElementById('sales-weekly-chart');
+        if (ctx) {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: {{ weekly_labels | tojson }},
+                    datasets: [{
+                        label: 'مبيعات الأيام السابقة ({{ settings.currency }})',
+                        data: {{ weekly_values | tojson }},
+                        borderColor: '#7d5fff',
+                        backgroundColor: 'rgba(125, 95, 255, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#a5b1c2',
+                                font: {
+                                    family: 'Tajawal'
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#a5b1c2', font: { family: 'Tajawal' } },
+                            grid: { color: '#2c304d' }
+                        },
+                        y: {
+                            ticks: { color: '#a5b1c2', font: { family: 'Tajawal' } },
+                            grid: { color: '#2c304d' }
+                        }
+                    }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,309 @@
+{% extends 'base.html' %}
+
+{% block header_title %}إنشاء فاتورة توريد (شراء) بضاعة{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="row g-3">
+        <!-- Invoice Configuration & Form (40%) -->
+        <div class="col-md-4">
+            <div class="glass-card">
+                <h5 class="text-white mb-3 fw-bold">معلومات الفاتورة</h5>
+                
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">رقم فاتورة المورد (اختياري)</label>
+                    <input type="text" class="form-control" id="invoice-number" placeholder="مثال: Bill-909">
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">اختر المورد</label>
+                    <select class="form-select" id="supplier-select">
+                        <option value="">مورد عام / نقدي</option>
+                        {% for sup in suppliers %}
+                        <option value="{{ sup.id }}">{{ sup.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">طريقة دفع الفاتورة</label>
+                    <select class="form-select" id="payment-method">
+                        <option value="cash">نقدي (خصم من الخزنة)</option>
+                        <option value="bank">تحويل بنكي (خصم من الخزنة)</option>
+                        <option value="credit">آجل بالذمة (يرحل لحساب المورد)</option>
+                    </select>
+                </div>
+                
+                <hr class="border-secondary mb-3">
+                
+                <h5 class="text-white mb-3 fw-bold">إضافة صنف للفاتورة</h5>
+                
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">اختر المنتج</label>
+                    <select class="form-select" id="product-select">
+                        <option value="">اختر المنتج...</option>
+                        {% for prod in products %}
+                        <option value="{{ prod.id }}" data-price="{{ prod.purchase_price }}" data-name="{{ prod.name }}">{{ prod.name }} (الباركود: {{ prod.barcode }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <label class="form-label text-secondary small">سعر تكلفة الشراء</label>
+                        <input type="number" step="0.01" class="form-control" id="product-price" placeholder="0.00">
+                    </div>
+                    <div class="col-6 mb-3">
+                        <label class="form-label text-secondary small">الكمية المشتراة</label>
+                        <input type="number" step="0.001" class="form-control text-center" id="product-qty" value="1">
+                    </div>
+                </div>
+                
+                <button type="button" class="btn btn-outline-primary btn-sm w-100" id="btn-add-item">إضافة الصنف للفاتورة</button>
+            </div>
+        </div>
+        
+        <!-- Invoice Items Table & Totals (60%) -->
+        <div class="col-md-8">
+            <div class="glass-card d-flex flex-direction-column h-100">
+                <h5 class="text-white mb-3 fw-bold">أصناف الفاتورة المضافة</h5>
+                
+                <div class="table-responsive-custom flex-grow-1 mb-3" style="min-height: 250px;">
+                    <table class="custom-table text-center table-sm">
+                        <thead>
+                            <tr>
+                                <th>اسم المنتج</th>
+                                <th>سعر الشراء</th>
+                                <th>الكمية</th>
+                                <th>الإجمالي</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoice-items-body">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">لم يتم إضافة أي منتجات للفاتورة بعد.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Invoice Totals and Checkout -->
+                <div class="border-top border-secondary pt-3 mt-auto">
+                    <div class="row g-2 text-center align-items-center">
+                        <div class="col-md-3">
+                            <span class="text-secondary small">إجمالي الفاتورة:</span>
+                            <h4 class="fw-bold text-white mb-0" id="invoice-total">0.00 {{ settings.currency }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-secondary small mb-0">المبلغ المدفوع للمورد</label>
+                            <input type="number" step="0.01" class="form-control text-center mt-1" id="invoice-paid" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <span class="text-secondary small">المتبقي الآجل:</span>
+                            <h4 class="fw-bold text-danger mb-0" id="invoice-remaining">0.00 {{ settings.currency }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="btn btn-success w-100 py-3 fw-bold" id="btn-save-invoice">حفظ وحساب الفاتورة</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let invoiceItems = [];
+    const currencySymbol = "{{ settings.currency }}";
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        const prodSelect = document.getElementById('product-select');
+        const priceInput = document.getElementById('product-price');
+        const qtyInput = document.getElementById('product-qty');
+        const btnAdd = document.getElementById('btn-add-item');
+        const btnSave = document.getElementById('btn-save-invoice');
+        const paidInput = document.getElementById('invoice-paid');
+        const payMethod = document.getElementById('payment-method');
+        
+        // Auto price fill on select
+        prodSelect.addEventListener('change', () => {
+            const selected = prodSelect.options[prodSelect.selectedIndex];
+            if (selected.value) {
+                priceInput.value = parseFloat(selected.getAttribute('data-price')) || 0.00;
+            } else {
+                priceInput.value = '';
+            }
+        });
+        
+        // Add item
+        btnAdd.addEventListener('click', () => {
+            const selected = prodSelect.options[prodSelect.selectedIndex];
+            const product_id = selected.value;
+            const price = parseFloat(priceInput.value) || 0.0;
+            const qty = parseFloat(qtyInput.value) || 0.0;
+            
+            if (!product_id) {
+                showToast('يرجى اختيار المنتج أولاً.', 'danger');
+                return;
+            }
+            if (price <= 0 || qty <= 0) {
+                showToast('سعر التكلفة والكمية يجب أن تكون أكبر من الصفر.', 'danger');
+                return;
+            }
+            
+            // Check if already in list
+            const existing = invoiceItems.find(i => i.product_id === product_id);
+            if (existing) {
+                existing.qty += qty;
+                existing.price = price; // update cost
+                existing.total = existing.qty * existing.price;
+            } else {
+                invoiceItems.push({
+                    product_id: product_id,
+                    name: selected.getAttribute('data-name'),
+                    price: price,
+                    qty: qty,
+                    total: price * qty
+                });
+            }
+            
+            renderItems();
+            
+            // Reset fields
+            prodSelect.value = '';
+            priceInput.value = '';
+            qtyInput.value = '1';
+        });
+        
+        // Paid input change
+        paidInput.addEventListener('input', calculateInvoiceTotals);
+        
+        // Payment method change defaults
+        payMethod.addEventListener('change', () => {
+            const total = parseFloat(document.getElementById('invoice-total').innerText) || 0.0;
+            if (payMethod.value === 'credit') {
+                paidInput.value = 0;
+            } else {
+                paidInput.value = total;
+            }
+            calculateInvoiceTotals();
+        });
+        
+        // Save purchase invoice
+        btnSave.addEventListener('click', () => {
+            if (invoiceItems.length === 0) {
+                showToast('الفاتورة فارغة.', 'danger');
+                return;
+            }
+            
+            if (!window.hasOpenShift) {
+                showToast('يجب فتح الوردية أولاً من صفحة الخزنة للتمكن من الشراء وسحب الأموال!', 'warning');
+                return;
+            }
+            
+            const total = parseFloat(document.getElementById('invoice-total').innerText) || 0.0;
+            const paid = parseFloat(paidInput.value) || 0.0;
+            const due = total - paid;
+            const supplierId = document.getElementById('supplier-select').value;
+            
+            if (due > 0 && !supplierId) {
+                showToast('يرجى تحديد مورد مسجل لترحيل المتبقي الآجل لحسابه.', 'danger');
+                return;
+            }
+            
+            const payload = {
+                supplier_id: supplierId,
+                invoice_number: document.getElementById('invoice-number').value.trim(),
+                payment_method: payMethod.value,
+                paid_amount: paid,
+                items: invoiceItems
+            };
+            
+            btnSave.disabled = true;
+            
+            fetch('/purchases/new', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                btnSave.disabled = false;
+                if (data.error) {
+                    showToast(data.error, 'danger');
+                    return;
+                }
+                showToast(`تم حفظ فاتورة التوريد بنجاح بالرقم [${data.invoice_number}]`);
+                window.location.href = '/purchases';
+            })
+            .catch(err => {
+                btnSave.disabled = false;
+                showToast('حدث خطأ بالاتصال بالخادم.', 'danger');
+                console.error(err);
+            });
+        });
+    });
+
+    function renderItems() {
+        const tbody = document.getElementById('invoice-items-body');
+        tbody.innerHTML = '';
+        
+        if (invoiceItems.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">لم يتم إضافة أي منتجات للفاتورة بعد.</td></tr>`;
+            calculateInvoiceTotals();
+            return;
+        }
+        
+        invoiceItems.forEach((item, idx) => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>${item.name}</td>
+                    <td>${item.price.toFixed(2)} ${currencySymbol}</td>
+                    <td>${item.qty}</td>
+                    <td>${item.total.toFixed(2)} ${currencySymbol}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" onclick="removeItem(${idx})">حذف</button>
+                    </td>
+                </tr>
+            `;
+        });
+        
+        calculateInvoiceTotals();
+    }
+
+    function removeItem(idx) {
+        invoiceItems.splice(idx, 1);
+        renderItems();
+    }
+
+    function calculateInvoiceTotals() {
+        let total = 0.0;
+        invoiceItems.forEach(i => total += i.total);
+        
+        const payMethodVal = document.getElementById('payment-method').value;
+        const paidInput = document.getElementById('invoice-paid');
+        
+        // Auto default if total changed and not in manual edit mode
+        if (document.activeElement !== paidInput) {
+            if (payMethodVal === 'credit') {
+                paidInput.value = 0;
+            } else {
+                paidInput.value = total;
+            }
+        }
+        
+        const paid = parseFloat(paidInput.value) || 0.0;
+        const remaining = Math.max(0.0, total - paid);
+        
+        document.getElementById('invoice-total').innerText = total.toFixed(2) + ' ' + currencySymbol;
+        document.getElementById('invoice-remaining').innerText = remaining.toFixed(2) + ' ' + currencySymbol;
+        
+        // Enable/Disable checkout button
+        document.getElementById('btn-save-invoice').disabled = invoiceItems.length === 0;
+    }
+</script>
+{% endblock %}

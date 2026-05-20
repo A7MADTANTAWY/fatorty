@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block header_title %}شاشة البيع ونقطة POS{% endblock %}
+
+{% block content %}
+<!-- POS Container (disables standard scroll, handled by CSS) -->
+<div class="pos-container" style="margin: -24px;">
+    
+    <!-- Left Panel: Cart & Checkout (45%) -->
+    <div class="pos-cart-panel">
+        <div class="cart-items-wrapper">
+            <h6 class="text-white mb-3 fw-bold d-flex justify-content-between align-items-center">
+                <span>سلة المبيعات النشطة</span>
+                <button class="btn btn-sm btn-outline-danger" id="btn-clear-cart">تفريغ السلة</button>
+            </h6>
+            
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle" style="font-size: 13px;">
+                    <thead>
+                        <tr>
+                            <th>الصنف</th>
+                            <th>السعر</th>
+                            <th class="text-center">الكمية</th>
+                            <th>المجموع</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cart-table-body">
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">السلة فارغة. ابدأ بمسح الباركود أو اختيار المنتجات.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Cart Summary and Actions -->
+        <div class="cart-summary-wrapper">
+            <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label small text-secondary">اختيار العميل</label>
+                    <select class="form-select form-select-sm" id="customer-select">
+                        <option value="">عميل نقدي / عام</option>
+                        {% for cust in customers %}
+                        <option value="{{ cust.id }}">{{ cust.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-secondary">الخصم المباشر ({{ settings.currency }})</label>
+                    <input type="number" step="0.01" class="form-control form-control-sm text-center" id="discount-input" value="0">
+                </div>
+            </div>
+            
+            <hr class="border-secondary my-2">
+            
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <span class="text-secondary small">المجموع الفرعي:</span>
+                    <span class="fw-bold text-white ms-2" id="cart-subtotal">0.00</span> <span class="text-secondary small">{{ settings.currency }}</span>
+                </div>
+                <div>
+                    <h5 class="mb-0 text-white fw-bold">
+                        <span class="text-secondary small">المطلوب:</span>
+                        <span class="text-success ms-2" id="cart-payable">0.00</span> <span class="text-secondary small">{{ settings.currency }}</span>
+                    </h5>
+                </div>
+            </div>
+            
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <button class="btn btn-outline-warning w-100 py-2 btn-sm text-white" id="btn-suspend-cart">تعليق (F3)</button>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-outline-info w-100 py-2 btn-sm text-white" id="btn-resume-list">استعادة (F4)</button>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100 py-2 fw-bold btn-sm" id="btn-checkout-pay" disabled>دفع (F2)</button>
+                </div>
+            </div>
+            
+            <!-- Shortcut guide -->
+            <div class="text-center mt-3 text-secondary" style="font-size: 11px;">
+                <span>اختصارات: <strong>F1</strong> بحث | <strong>F2</strong> دفع | <strong>F3</strong> تعليق | <strong>F4</strong> استرجاع | <strong>Esc</strong> إغلاق</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Right Panel: Product Catalog (55%) -->
+    <div class="pos-catalog-panel">
+        <div class="row g-2 mb-3">
+            <div class="col-md-8">
+                <input type="text" class="form-control" id="search-input" placeholder="ابحث باسم المنتج أو امسح الباركود (F1)...">
+            </div>
+            <div class="col-md-4">
+                <!-- Status details or offline note -->
+                <div class="text-center py-2 border rounded border-secondary text-secondary small bg-secondary bg-opacity-25">
+                    القارئ الإلكتروني مفعّل تلقائياً
+                </div>
+            </div>
+        </div>
+        
+        <!-- Category Tabs -->
+        <div class="category-tab-container">
+            <div class="category-tab active" data-category="all">الكل</div>
+            {% for cat in categories %}
+            <div class="category-tab" data-category="{{ cat }}">{{ cat }}</div>
+            {% endfor %}
+        </div>
+        
+        <!-- Product Grid -->
+        <div class="product-grid" id="product-grid">
+            <!-- Populated dynamically via JS -->
+        </div>
+    </div>
+</div>
+
+<!-- Checkout Payment Modal -->
+<div class="modal fade" id="checkoutModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">تفاصيل الدفع وإنهاء المعاملة</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 text-center mb-3">
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-dark">
+                            <span class="small text-secondary">المجموع</span>
+                            <div class="fw-bold text-white" id="modal-total">0.00</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-dark">
+                            <span class="small text-secondary">الخصم</span>
+                            <div class="fw-bold text-warning" id="modal-discount">0.00</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="border rounded p-2 bg-success bg-opacity-10">
+                            <span class="small text-secondary text-success">المطلوب</span>
+                            <div class="fw-bold text-success" id="modal-payable">0.00</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="customer-credit-alert"></div>
+                
+                <hr class="border-secondary">
+                
+                <div class="mb-3">
+                    <label class="form-label">طريقة الدفع</label>
+                    <select class="form-select" id="checkout-payment-method">
+                        <option value="cash">نقدي (Cash)</option>
+                        <option value="card">بطاقة مدى (POS Card)</option>
+                        <option value="transfer">تحويل بنكي / محفظة</option>
+                        <option value="credit">آجل على الحساب (Credit)</option>
+                    </select>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">المبلغ المدفوع</label>
+                        <input type="number" step="0.01" class="form-control form-control-lg text-center" id="checkout-paid-amount" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">المتبقي (الآجل)</label>
+                        <div class="form-control form-control-lg text-center bg-dark text-danger fw-bold" id="modal-remaining">0.00</div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">الفائض (الباقي للعميل)</label>
+                    <div class="form-control form-control-lg text-center bg-dark text-success fw-bold" id="modal-change">0.00</div>
+                    <div id="remaining-warning"></div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">تفاصيل / ملاحظات إضافية</label>
+                    <input type="text" class="form-control" id="checkout-payment-details" placeholder="رقم التحويل أو العملية إن وجد">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                <button type="button" class="btn btn-success fw-bold" id="btn-confirm-checkout">حفظ وطباعة الفاتورة</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Suspended Carts Modal -->
+<div class="modal fade" id="suspendedCartsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">السلات المعلقة في النظام</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="suspended-carts-list" style="max-height: 450px; overflow-y: auto;">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Mapping template variables to javascript -->
+<script>
+    window.productsData = {{ products | tojson }};
+    window.customersData = {{ customers | tojson }};
+    window.hasOpenShift = {{ has_open_shift | tojson }};
+    window.currentUsername = "{{ current_user.username }}";
+    window.storeSettings = {
+        storeName: "{{ settings.store_name }}",
+        logoPath: "{{ settings.logo_path }}",
+        phone: "{{ settings.phone }}",
+        address: "{{ settings.address }}",
+        currency: "{{ settings.currency }}",
+        footerText: "{{ settings.footer_text }}"
+    };
+</script>
+<script src="{{ url_for('static', filename='js/pos.js') }}"></script>
+<script>
+    // Initial display mapping
+    document.addEventListener('DOMContentLoaded', () => {
+        filterProducts();
+    });
+</script>
+{% endblock %}

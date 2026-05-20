@@ -1,0 +1,254 @@
+{% extends 'base.html' %}
+
+{% block header_title %}إدارة حسابات الموردين{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="glass-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <h5 class="mb-0 text-white fw-bold">قائمة الموردين والمدفوعات الآجلة</h5>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSupplierModal">إضافة مورد جديد</button>
+    </div>
+
+    <!-- Suppliers Grid/Table -->
+    <div class="glass-card">
+        <div class="table-responsive-custom">
+            <table class="custom-table text-center">
+                <thead>
+                    <tr>
+                        <th>اسم المورد</th>
+                        <th>الهاتف</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>مستحقات علينا له (الرصيد)</th>
+                        <th>تاريخ الإضافة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sup in suppliers %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ sup.name }}</td>
+                        <td>{{ sup.phone }}</td>
+                        <td>{{ sup.email or '---' }}</td>
+                        <td class="{% if sup.balance > 0 %}text-danger fw-bold{% else %}text-success{% endif %}">
+                            {{ sup.balance }} {{ settings.currency }}
+                        </td>
+                        <td class="small">{{ sup.created_at }}</td>
+                        <td>
+                            <div class="d-flex justify-content-center gap-1">
+                                <button class="btn btn-sm btn-outline-danger" onclick="openPayModal({{ sup | tojson }})">سداد دفعة</button>
+                                <button class="btn btn-sm btn-outline-info" onclick="viewStatement('{{ sup.id }}')">كشف حساب</button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="openEditModal({{ sup | tojson }})">تعديل</button>
+                                <form action="{{ url_for('suppliers.delete_supplier', supplier_id=sup.id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من حذف هذا المورد؟')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">لا يوجد موردين مسجلين حالياً.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Supplier Modal -->
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="{{ url_for('suppliers.add_supplier') }}" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">إضافة مورد جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">اسم المورد</label>
+                        <input type="text" class="form-control" name="name" required placeholder="الاسم الكامل للمورد أو الشركة">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">رقم الهاتف</label>
+                        <input type="text" class="form-control" name="phone" placeholder="05xxxxxxxx">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">البريد الإلكتروني (اختياري)</label>
+                        <input type="email" class="form-control" name="email" placeholder="vendor@example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">رصيد مستحق أول المدة (لنا عليه سالب / له علينا موجب)</label>
+                        <input type="number" step="0.01" class="form-control" name="balance" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ المورد</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Supplier Modal -->
+<div class="modal fade" id="editSupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="edit-supplier-form" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">تعديل بيانات المورد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">اسم المورد</label>
+                        <input type="text" class="form-control" id="edit-name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">رقم الهاتف</label>
+                        <input type="text" class="form-control" id="edit-phone" name="phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">البريد الإلكتروني</label>
+                        <input type="email" class="form-control" id="edit-email" name="email">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">تحديث</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Pay Vendor Modal -->
+<div class="modal fade" id="paySupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="pay-supplier-form" method="POST">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="pay-title">تسجيل دفعة حساب إلى مورد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2 px-3">
+                        <strong>المستحقات الحالية للمورد بذمتنا:</strong> <span id="pay-current-due">0.0</span> {{ settings.currency }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">المبلغ المدفوع (سداد)</label>
+                        <input type="number" step="0.01" class="form-control" name="amount" required placeholder="0.00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">ملاحظات السداد</label>
+                        <input type="text" class="form-control" name="notes" placeholder="مثال: سداد نقدي جزئي من حساب الخزنة">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger">تسجيل السداد وخصمه من الخزنة</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Supplier Statement Modal -->
+<div class="modal fade" id="supplierStatementModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="statement-title">كشف حساب المورد</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive-custom" style="max-height: 400px;">
+                    <table class="custom-table text-center table-sm">
+                        <thead>
+                            <tr>
+                                <th>العملية</th>
+                                <th>القيمة المالية</th>
+                                <th>الرصيد السابق</th>
+                                <th>الرصid الجديد</th>
+                                <th>البيان</th>
+                                <th>الموظف</th>
+                                <th>التاريخ والوقت</th>
+                            </tr>
+                        </thead>
+                        <tbody id="statement-table-body">
+                            <!-- JS populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openEditModal(sup) {
+        document.getElementById('edit-supplier-form').action = `/suppliers/edit/${sup.id}`;
+        document.getElementById('edit-name').value = sup.name;
+        document.getElementById('edit-phone').value = sup.phone;
+        document.getElementById('edit-email').value = sup.email;
+        
+        const modal = new bootstrap.Modal(document.getElementById('editSupplierModal'));
+        modal.show();
+    }
+
+    function openPayModal(sup) {
+        if (!window.hasOpenShift) {
+            showToast('يجب فتح الوردية أولاً من صفحة الخزنة للتمكن من سداد مستحقات الموردين نقدياً!', 'warning');
+            return;
+        }
+        
+        document.getElementById('pay-supplier-form').action = `/suppliers/pay/${sup.id}`;
+        document.getElementById('pay-title').innerText = `تسجيل سداد مستحقات المورد: [${sup.name}]`;
+        document.getElementById('pay-current-due').innerText = sup.balance.toFixed(2);
+        
+        const modal = new bootstrap.Modal(document.getElementById('paySupplierModal'));
+        modal.show();
+    }
+
+    function viewStatement(supplierId) {
+        fetch(`/suppliers/statement/${supplierId}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('statement-title').innerText = `كشف حساب حركة المورد التفصيلي: [${data.supplier.name}]`;
+                const tbody = document.getElementById('statement-table-body');
+                tbody.innerHTML = '';
+                
+                if (data.logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">لا توجد حركات مسجلة لهذا الحساب.</td></tr>';
+                } else {
+                    data.logs.forEach(log => {
+                        let typeText = '';
+                        if (log.type === 'init') typeText = '<span class="badge bg-secondary">افتتاح حساب</span>';
+                        else if (log.type === 'purchase_credit') typeText = '<span class="badge bg-danger">شراء بالآجل</span>';
+                        else if (log.type === 'payment') typeText = '<span class="badge bg-success">دفعة مسددة</span>';
+                        else if (log.type === 'refund') typeText = '<span class="badge bg-warning">مرتجع</span>';
+                        else typeText = `<span class="badge bg-info">${log.type}</span>`;
+                        
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${typeText}</td>
+                                <td class="fw-bold">${log.amount} {{ settings.currency }}</td>
+                                <td>${log.old_balance.toFixed(2)}</td>
+                                <td class="text-white">${log.new_balance.toFixed(2)}</td>
+                                <td class="small">${log.notes}</td>
+                                <td>${log.username}</td>
+                                <td class="small">${log.created_at}</td>
+                            </tr>
+                        `;
+                    });
+                }
+                
+                const modal = new bootstrap.Modal(document.getElementById('supplierStatementModal'));
+                modal.show();
+            });
+    }
+</script>
+{% endblock %}
